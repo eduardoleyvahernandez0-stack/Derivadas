@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CalcDeriva Pro — Derivadas Simbólicas y Graficador Interactivo</title>
+    
+    <!-- Tailwind CSS vía CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter y JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Math.js para cálculo simbólico y numérico -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.min.js"></script>
+    
+    <!-- Plotly.js para graficación matemática interactiva -->
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    
+    <!-- KaTeX para renderizado elegante de fórmulas matemáticas en LaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+
+    <!-- Configuración de Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        .katex-display {
+            margin: 0.25em 0 !important;
+            overflow-x: auto;
+            overflow-y: hidden;
+            padding-bottom: 4px;
+        }
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Barra de Navegación Superior -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 p-2 rounded-xl shadow-inner flex items-center justify-center">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
+                        CalcDeriva <span class="text-xs font-semibold uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded-full">Simbólico</span>
+                    </h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">Cálculo diferencial, análisis de tangentes y graficación interactiva</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-2">
+                <button id="btn-ayuda" type="button" class="text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 border border-slate-700">
+                    <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span>Sintaxis</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- Alerta de Error Dinámica -->
+        <div id="error-banner" class="hidden mb-6 bg-red-50 border-l-4 border-red-500 p-4 rounded-r-xl shadow-sm transition-all">
+            <div class="flex items-start">
+                <div class="flex-shrink-0">
+                    <svg class="h-5 w-5 text-red-500 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <div class="ml-3 flex-1">
+                    <h3 class="text-sm font-semibold text-red-800" id="error-title">Error de sintaxis matemática</h3>
+                    <p class="text-sm text-red-700 mt-1" id="error-message">Verifica que los paréntesis estén balanceados.</p>
+                </div>
+                <button type="button" onclick="ocultarError()" class="text-red-400 hover:text-red-600 p-1">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Grid Principal -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- COLUMNA IZQUIERDA: Controles e Ingreso de Datos -->
+            <div class="lg:col-span-4 space-y-6">
+                
+                <!-- Tarjeta de Entrada de Función -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <label for="input-funcion" class="block text-sm font-bold text-slate-700 uppercase tracking-wider">
+                            1. Función f(x)
+                        </label>
+                        <span class="text-xs font-mono text-slate-400 bg-slate-100 px-2 py-0.5 rounded">Variable: x</span>
+                    </div>
+
+                    <div class="relative flex items-center">
+                        <span class="absolute left-3.5 font-mono font-semibold text-blue-600 select-none">f(x) =</span>
+                        <input 
+                            type="text" 
+                            id="input-funcion" 
+                            value="x^3 - 3*x"
+                            placeholder="Ej: x^2 + sin(x)"
+                            autocomplete="off"
+                            spellcheck="false"
+                            class="w-full pl-16 pr-10 py-3 bg-slate-50 border border-slate-300 rounded-xl font-mono text-base text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition shadow-inner"
+                        >
+                        <button id="btn-limpiar" type="button" title="Limpiar entrada" class="absolute right-2.5 text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-200/60 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+
+                    <!-- Botón Principal de Acción -->
+                    <button id="btn-calcular" type="button" class="mt-4 w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold py-3 px-4 rounded-xl shadow-md shadow-blue-600/20 transition flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                        </svg>
+                        <span>Derivar y Graficar</span>
+                    </button>
+
+                    <!-- Ejemplos Rápidos -->
+                    <div class="mt-5 pt-4 border-t border-slate-100">
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2.5">Ejemplos rápidos:</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" data-fn="x^3 - 3*x" class="ejemplo-btn text-xs font-mono bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-slate-700 border border-slate-200 px-2.5 py-1.5 rounded-lg transition">
+                                x³ - 3x
+                            </button>
+                            <button type="button" data-fn="sin(x) * exp(-0.2*x)" class="ejemplo-btn text-xs font-mono bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-slate-700 border border-slate-200 px-2.5 py-1.5 rounded-lg transition">
+                                sin(x)·e⁻⁰·²ˣ
+                            </button>
+                            <button type="button" data-fn="log(x^2 + 1)" class="ejemplo-btn text-xs font-mono bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-slate-700 border border-slate-200 px-2.5 py-1.5 rounded-lg transition">
+                                ln(x² + 1)
+                            </button>
+                            <button type="button" data-fn="(2*x + 1)/(x - 2)" class="ejemplo-btn text-xs font-mono bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-slate-700 border border-slate-200 px-2.5 py-1.5 rounded-lg transition">
+                                (2x+1)/(x-2)
+                            </button>
+                            <button type="button" data-fn="cos(2*x) + 0.5*x" class="ejemplo-btn text-xs font-mono bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-slate-700 border border-slate-200 px-2.5 py-1.5 rounded-lg transition">
+                                cos(2x) + 0.5x
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Tarjeta de Evaluador en Punto y Recta Tangente -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider">
+                            2. Evaluar en un punto x = a
+                        </h2>
+                        <span class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-medium">Opcional</span>
+                    </div>
+                    
+                    <div class="flex items-center gap-3">
+                        <div class="relative flex-1">
+                            <span class="absolute left-3 top-2.5 font-mono text-sm font-semibold text-slate-500">x =</span>
+                            <input 
+                                type="number" 
+                                id="input-punto" 
+                                step="any"
+                                value="1.5"
+                                placeholder="Ej: 2"
+                                class="w-full pl-11 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                            >
+                        </div>
+                        <button id="btn-limpiar-punto" type="button" class="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                            Quitar
+                        </button>
+                    </div>
+
+                    <!-- Checkbox para mostrar Recta Tangente -->
+                    <label class="mt-3.5 flex items-center gap-2.5 cursor-pointer select-none">
+                        <input type="checkbox" id="check-tangente" checked class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500">
+                        <span class="text-sm text-slate-700 font-medium">Dibujar recta tangente en la gráfica</span>
+                    </label>
+
+                    <!-- Resultados Numéricos de la Evaluación -->
+                    <div id="resultados-punto" class="mt-4 pt-3.5 border-t border-slate-100 space-y-2 text-sm">
+                        <div class="flex justify-between items-center bg-blue-50/60 px-3 py-2 rounded-lg border border-blue-100">
+                            <span class="font-mono text-slate-600">Valor f(a):</span>
+                            <span id="val-fa" class="font-mono font-bold text-blue-700">—</span>
+                        </div>
+                        <div class="flex justify-between items-center bg-rose-50/60 px-3 py-2 rounded-lg border border-rose-100">
+                            <span class="font-mono text-slate-600">Pendiente f'(a):</span>
+                            <span id="val-fpa" class="font-mono font-bold text-rose-600">—</span>
+                        </div>
+                        <div class="bg-emerald-50/70 px-3 py-2 rounded-lg border border-emerald-200/70">
+                            <span class="text-xs text-emerald-800 font-medium block mb-0.5">Ecuación de la recta tangente:</span>
+                            <span id="eq-tangente" class="font-mono text-xs font-semibold text-emerald-950 block truncate">—</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Tarjeta de Configuración del Dominio X -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3">
+                        3. Rango del Eje X
+                    </h2>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="input-xmin" class="block text-xs font-medium text-slate-500 mb-1">Mínimo (x min)</label>
+                            <input type="number" id="input-xmin" value="-10" step="1" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-sm focus:bg-white focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label for="input-xmax" class="block text-xs font-medium text-slate-500 mb-1">Máximo (x max)</label>
+                            <input type="number" id="input-xmax" value="10" step="1" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-sm focus:bg-white focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                    <div class="mt-3 flex justify-end">
+                        <button id="btn-reset-rango" type="button" class="text-xs text-blue-600 hover:text-blue-800 font-medium hover:underline">
+                            Restaurar [-10, 10]
+                        </button>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- COLUMNA DERECHA: Tarjetas Simbólicas y Gráfica Interactiva -->
+            <div class="lg:col-span-8 space-y-6">
+                
+                <!-- Tarjetas de Resultados Simbólicos -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    
+                    <!-- Tarjeta Función Original -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 border-t-4 border-t-blue-600 p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>
+                                Función Original
+                            </span>
+                            <button type="button" onclick="copiarTexto('raw-fx', this)" title="Copiar expresión" class="text-slate-400 hover:text-slate-600 p-1 rounded transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                            </button>
+                        </div>
+                        <div id="latex-fx" class="min-h-[3.2rem] flex items-center justify-center text-slate-900 text-base overflow-x-auto py-1"></div>
+                        <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
+                            <span class="text-[11px] text-slate-400">Texto plano:</span>
+                            <code id="raw-fx" class="text-xs font-mono text-slate-600 truncate max-w-[160px]">x^3 - 3*x</code>
+                        </div>
+                    </div>
+
+                    <!-- Tarjeta Primera Derivada -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 border-t-4 border-t-rose-500 p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-rose-600 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+                                Primera Derivada f'(x)
+                            </span>
+                            <button type="button" onclick="copiarTexto('raw-fpx', this)" title="Copiar derivada" class="text-slate-400 hover:text-slate-600 p-1 rounded transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                            </button>
+                        </div>
+                        <div id="latex-fpx" class="min-h-[3.2rem] flex items-center justify-center text-slate-900 text-base overflow-x-auto py-1"></div>
+                        <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
+                            <span class="text-[11px] text-slate-400">Texto plano:</span>
+                            <code id="raw-fpx" class="text-xs font-mono text-slate-600 truncate max-w-[160px]">3 * x ^ 2 - 3</code>
+                        </div>
+                    </div>
+
+                    <!-- Tarjeta Segunda Derivada -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 border-t-4 border-t-purple-500 p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-purple-600 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-purple-500 inline-block"></span>
+                                Segunda Derivada f''(x)
+                            </span>
+                            <button type="button" onclick="copiarTexto('raw-fppx', this)" title="Copiar segunda derivada" class="text-slate-400 hover:text-slate-600 p-1 rounded transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                            </button>
+                        </div>
+                        <div id="latex-fppx" class="min-h-[3.2rem] flex items-center justify-center text-slate-900 text-base overflow-x-auto py-1"></div>
+                        <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
+                            <span class="text-[11px] text-slate-400">Texto plano:</span>
+                            <code id="raw-fppx" class="text-xs font-mono text-slate-600 truncate max-w-[160px]">6 * x</code>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Contenedor del Plano Cartesiano Interactivo -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-800">Plano Cartesiano Interactivo</h2>
+                            <p class="text-xs text-slate-500">Usa la rueda del ratón o pellizca para hacer zoom; arrastra para desplazar los ejes.</p>
+                        </div>
+                        <label class="inline-flex items-center gap-2 bg-purple-50 hover:bg-purple-100/70 border border-purple-200 px-3 py-1.5 rounded-xl cursor-pointer transition select-none">
+                            <input type="checkbox" id="check-segunda-derivada" class="w-4 h-4 text-purple-600 rounded border-purple-300 focus:ring-purple-500">
+                            <span class="text-xs font-semibold text-purple-800">Graficar f''(x)</span>
+                        </label>
+                    </div>
+
+                    <!-- Div donde Plotly dibuja la gráfica -->
+                    <div class="w-full rounded-xl overflow-hidden border border-slate-200 bg-white relative">
+                        <div id="grafica-plotly" class="w-full h-[420px] sm:h-[480px]"></div>
+                        <canvas id="grafica-fallback" class="hidden w-full h-[420px] sm:h-[480px]"></canvas>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal de Ayuda de Sintaxis -->
+    <div id="modal-ayuda" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-bold text-base">Guía de Sintaxis Matemática</h3>
+                <button id="btn-cerrar-modal" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-sm text-slate-700 max-h-[75vh] overflow-y-auto">
+                <p>Escribe expresiones matemáticas usando <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-blue-600 font-bold">x</code> como variable independiente:</p>
+                
+                <div class="grid grid-cols-2 gap-2.5 font-mono text-xs">
+                    <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                        <span class="text-slate-400 block font-sans mb-1">Potencias y Raíces</span>
+                        <div>x^2, x^3, x^(-1)</div>
+                        <div>sqrt(x), nthRoot(x, 3)</div>
+                    </div>
+                    <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                        <span class="text-slate-400 block font-sans mb-1">Trigonométricas</span>
+                        <div>sin(x), cos(x), tan(x)</div>
+                        <div>asin(x), acos(x), atan(x)</div>
+                    </div>
+                    <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                        <span class="text-slate-400 block font-sans mb-1">Exponenciales y Logs</span>
+                        <div>exp(x) o e^x</div>
+                        <div>log(x) <span class="font-sans text-slate-400">(Log. natural)</span></div>
+                    </div>
+                    <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                        <span class="text-slate-400 block font-sans mb-1">Constantes</span>
+                        <div>pi (π ≈ 3.14159)</div>
+                        <div>e (Euler ≈ 2.71828)</div>
+                    </div>
+                </div>
+                <p class="text-xs text-amber-900 bg-amber-50 border border-amber-200 p-3 rounded-xl">
+                    <strong>Nota importante:</strong> Tanto <code class="font-mono font-bold">ln(x)</code> como <code class="font-mono font-bold">log(x)</code> representan el logaritmo natural. Para base 10 usa <code class="font-mono font-bold">log10(x)</code>.
+                </p>
+            </div>
+            <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 flex justify-end">
+                <button id="btn-entendido" type="button" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-xl transition">
+                    Entendido
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pie de página -->
+    <footer class="bg-white border-t border-slate-200 mt-10 py-5">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <p>CalcDeriva Simbólico — Motor matemático impulsado por Math.js, KaTeX y Plotly.js</p>
+            <p>Diseñado para análisis diferencial y visualización interactiva</p>
+        </div>
+    </footer>
+
+    <!-- Lógica JavaScript Completa de la Aplicación -->
+    <script>
+        // =========================================================================
+        // ESTADO GLOBAL Y REFERENCIAS AL DOM
+        // =========================================================================
+        const dom = {
+            inputFuncion: document.getElementById('input-funcion'),
+            inputPunto: document.getElementById('input-punto'),
+            inputXmin: document.getElementById('input-xmin'),
+            inputXmax: document.getElementById('input-xmax'),
+            checkTangente: document.getElementById('check-tangente'),
+            checkSegundaDerivada: document.getElementById('check-segunda-derivada'),
+            
+            btnCalcular: document.getElementById('btn-calcular'),
+            btnLimpiar: document.getElementById('btn-limpiar'),
+            btnLimpiarPunto: document.getElementById('btn-limpiar-punto'),
+            btnResetRango: document.getElementById('btn-reset-rango'),
+            
+            latexFx: document.getElementById('latex-fx'),
+            latexFpx: document.getElementById('latex-fpx'),
+            latexFppx: document.getElementById('latex-fppx'),
+            rawFx: document.getElementById('raw-fx'),
+            rawFpx: document.getElementById('raw-fpx'),
+            rawFppx: document.getElementById('raw-fppx'),
+            
+            resultadosPunto: document.getElementById('resultados-punto'),
+            valFa: document.getElementById('val-fa'),
+            valFpa: document.getElementById('val-fpa'),
+            eqTangente: document.getElementById('eq-tangente'),
+            
+            errorBanner: document.getElementById('error-banner'),
+            errorTitle: document.getElementById('error-title'),
+            errorMessage: document.getElementById('error-message'),
+            
+            modalAyuda: document.getElementById('modal-ayuda'),
+            btnAyuda: document.getElementById('btn-ayuda'),
+            btnCerrarModal: document.getElementById('btn-cerrar-modal'),
+            btnEntendido: document.getElementById('btn-entendido')
+        };
+
+        // =========================================================================
+        // UTILIDADES DE INTERFAZ Y RENDERIZADO LATEX
+        // =========================================================================
+
+        function mostrarError(titulo, mensaje) {
+            dom.errorTitle.textContent = titulo;
+            dom.errorMessage.textContent = mensaje;
+            dom.errorBanner.classList.remove('hidden');
+        }
+
+        function ocultarError() {
+            dom.errorBanner.classList.add('hidden');
+        }
+
+        function renderizarLatex(elemento, texString, textoAlternativo) {
+            try {
+                if (window.katex) {
+                    katex.render(texString, elemento, {
+                        throwOnError: false,
+                        displayMode: true
+                    });
+                } else {
+                    elemento.textContent = textoAlternativo;
+                }
+            } catch (e) {
+                elemento.textContent = textoAlternativo;
+            }
+        }
+
+        function copiarTexto(elementId, btnElement) {
+            const texto = document.getElementById(elementId).textContent;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = texto;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                const originalHTML = btnElement.innerHTML;
+                btnElement.innerHTML = `<svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>`;
+                setTimeout(() => { btnElement.innerHTML = originalHTML; }, 1500);
+            } catch (err) {
+                console.error('No se pudo copiar', err);
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        function normalizarEntrada(exprStr) {
+            return exprStr
+                .trim()
+                .replace(/\bln\(/g, 'log(');
+        }
+
+        // =========================================================================
+        // NÚCLEO MATEMÁTICO Y SIMBÓLICO
+        // =========================================================================
+
+        function muestrearFuncion(compiledFn, xMin, xMax, numPuntos = 1200) {
+            const xs = [];
+            const ys = [];
+            const paso = (xMax - xMin) / numPuntos;
+            const umbralSalto = 45;
+
+            let prevY = null;
+
+            for (let i = 0; i <= numPuntos; i++) {
+                const x = xMin + i * paso;
+                let y = null;
+
+                try {
+                    const val = compiledFn.evaluate({ x: x });
+                    if (typeof val === 'number' && Number.isFinite(val) && Math.abs(val) < 1e4) {
+                        y = val;
+                    }
+                } catch (e) {
+                    y = null;
+                }
+
+                if (y !== null && prevY !== null) {
+                    const diferencia = Math.abs(y - prevY);
+                    const cambioSigno = (y > 0 && prevY < 0) || (y < 0 && prevY > 0);
+                    if (diferencia > umbralSalto && cambioSigno) {
+                        xs.push(x - paso * 0.5);
+                        ys.push(null);
+                    }
+                }
+
+                xs.push(x);
+                ys.push(y);
+                prevY = y;
+            }
+
+            return { x: xs, y: ys };
+        }
+
+        function calcularRangoY(puntosOriginal, puntosDerivada) {
+            const todosY = [...puntosOriginal.y, ...puntosDerivada.y]
+                .filter(v => v !== null && Number.isFinite(v))
+                .sort((a, b) => a - b);
+
+            if (todosY.length === 0) return [-10, 10];
+
+            // Usar percentiles para evitar que una asíntota distorsione toda la escala vertical
+            const p05 = todosY[Math.floor(todosY.length * 0.05)];
+            const p95 = todosY[Math.floor(todosY.length * 0.95)];
+
+            let minY = Math.min(p05, -2);
+            let maxY = Math.max(p95, 2);
+
+            if (Math.abs(maxY - minY) < 1e-6) {
+                minY -= 5;
+                maxY += 5;
+            } else {
+                const margen = (maxY - minY) * 0.15;
+                minY -= margen;
+                maxY += margen;
+            }
+
+            return [Math.max(minY, -100), Math.min(maxY, 100)];
+        }
+
+        function procesarYGraficar() {
+            ocultarError();
+
+            if (typeof math === 'undefined') {
+                mostrarError('Librería cargando', 'El motor matemático aún está cargando. Espera un segundo y vuelve a intentarlo.');
+                return;
+            }
+
+            const rawInput = dom.inputFuncion.value;
+            if (!rawInput || !rawInput.trim()) {
+                mostrarError('Entrada vacía', 'Por favor ingresa una función matemática en términos de x (ejemplo: x^3 - 3*x).');
+                return;
+            }
+
+            let xMin = parseFloat(dom.inputXmin.value);
+            let xMax = parseFloat(dom.inputXmax.value);
+            if (!Number.isFinite(xMin) || !Number.isFinite(xMax) || xMin >= xMax) {
+                xMin = -10;
+                xMax = 10;
+                dom.inputXmin.value = -10;
+                dom.inputXmax.value = 10;
+            }
+
+            try {
+                const exprLimpia = normalizarEntrada(rawInput);
+
+                // 1. Parsear y derivar simbólicamente
+                const nodoOriginal = math.parse(exprLimpia);
+                const nodoSimplificado = math.simplify(nodoOriginal);
+                const nodoDerivada1 = math.simplify(math.derivative(nodoOriginal, 'x'));
+                const nodoDerivada2 = math.simplify(math.derivative(nodoDerivada1, 'x'));
+
+                // 2. Actualizar tarjetas de texto y LaTeX
+                const strFx = nodoSimplificado.toString();
+                const strFpx = nodoDerivada1.toString();
+                const strFppx = nodoDerivada2.toString();
+
+                dom.rawFx.textContent = strFx;
+                dom.rawFpx.textContent = strFpx;
+                dom.rawFppx.textContent = strFppx;
+
+                renderizarLatex(dom.latexFx, `f(x) = ${nodoSimplificado.toTex()}`, `f(x) = ${strFx}`);
+                renderizarLatex(dom.latexFpx, `f'(x) = ${nodoDerivada1.toTex()}`, `f'(x) = ${strFpx}`);
+                renderizarLatex(dom.latexFppx, `f''(x) = ${nodoDerivada2.toTex()}`, `f''(x) = ${strFppx}`);
+
+                // 3. Compilar funciones para evaluación numérica rápida
+                const compFx = nodoOriginal.compile();
+                const compFpx = nodoDerivada1.compile();
+                const compFppx = nodoDerivada2.compile();
+
+                // Validar que la función se pueda evaluar en x
+                compFx.evaluate({ x: 1 });
+
+                // 4. Muestrear puntos para graficar
+                const datosFx = muestrearFuncion(compFx, xMin, xMax);
+                const datosFpx = muestrearFuncion(compFpx, xMin, xMax);
+
+                const trazos = [
+                    {
+                        x: datosFx.x,
+                        y: datosFx.y,
+                        type: 'scatter',
+                        mode: 'lines',
+                        name: 'f(x) Original',
+                        line: { color: '#2563eb', width: 3 },
+                        connectgaps: false
+                    },
+                    {
+                        x: datosFpx.x,
+                        y: datosFpx.y,
+                        type: 'scatter',
+                        mode: 'lines',
+                        name: "f'(x) Derivada",
+                        line: { color: '#f43f5e', width: 2.5, dash: 'dash' },
+                        connectgaps: false
+                    }
+                ];
+
+                if (dom.checkSegundaDerivada.checked) {
+                    const datosFppx = muestrearFuncion(compFppx, xMin, xMax);
+                    trazos.push({
+                        x: datosFppx.x,
+                        y: datosFppx.y,
+                        type: 'scatter',
+                        mode: 'lines',
+                        name: "f''(x) 2da Derivada",
+                        line: { color: '#9333ea', width: 2, dash: 'dot' },
+                        connectgaps: false
+                    });
+                }
+
+                // 5. Evaluación en punto x = a y Recta Tangente
+                const puntoStr = dom.inputPunto.value.trim();
+                if (puntoStr !== '') {
+                    const a = parseFloat(puntoStr);
+                    if (Number.isFinite(a)) {
+                        try {
+                            const fa = compFx.evaluate({ x: a });
+                            const fpa = compFpx.evaluate({ x: a });
+
+                            if (typeof fa === 'number' && Number.isFinite(fa) && typeof fpa === 'number' && Number.isFinite(fpa)) {
+                                dom.valFa.textContent = Number(fa.toFixed(4));
+                                dom.valFpa.textContent = Number(fpa.toFixed(4));
+
+                                const b = fa - fpa * a;
+                                const signoB = b >= 0 ? '+' : '-';
+                                dom.eqTangente.textContent = `y = ${fpa.toFixed(3)}x ${signoB} ${Math.abs(b).toFixed(3)}`;
+
+                                // Punto de tangencia en la gráfica
+                                trazos.push({
+                                    x: [a],
+                                    y: [fa],
+                                    type: 'scatter',
+                                    mode: 'markers',
+                                    name: `Punto (${a}, ${fa.toFixed(2)})`,
+                                    marker: { color: '#059669', size: 10, line: { color: '#ffffff', width: 2 } }
+                                });
+
+                                // Segmento de recta tangente
+                                if (dom.checkTangente.checked) {
+                                    const anchoTangente = (xMax - xMin) * 0.25;
+                                    const tx1 = a - anchoTangente;
+                                    const tx2 = a + anchoTangente;
+                                    const ty1 = fpa * (tx1 - a) + fa;
+                                    const ty2 = fpa * (tx2 - a) + fa;
+
+                                    trazos.push({
+                                        x: [tx1, tx2],
+                                        y: [ty1, ty2],
+                                        type: 'scatter',
+                                        mode: 'lines',
+                                        name: 'Recta Tangente',
+                                        line: { color: '#10b981', width: 2.5 }
+                                    });
+                                }
+                            } else {
+                                dom.valFa.textContent = 'Indefinido';
+                                dom.valFpa.textContent = 'Indefinido';
+                                dom.eqTangente.textContent = 'No existe tangente en este punto';
+                            }
+                        } catch (evalErr) {
+                            dom.valFa.textContent = 'Error';
+                            dom.valFpa.textContent = 'Error';
+                            dom.eqTangente.textContent = '—';
+                        }
+                    }
+                } else {
+                    dom.valFa.textContent = '—';
+                    dom.valFpa.textContent = '—';
+                    dom.eqTangente.textContent = 'Ingresa un valor para x = a';
+                }
+
+                // 6. Configurar y renderizar la gráfica
+                const yRange = calcularRangoY(datosFx, datosFpx);
+
+                const layout = {
+                    margin: { l: 50, r: 25, t: 30, b: 45 },
+                    paper_bgcolor: '#ffffff',
+                    plot_bgcolor: '#f8fafc',
+                    hovermode: 'x unified',
+                    legend: {
+                        orientation: 'h',
+                        yanchor: 'bottom',
+                        y: 1.02,
+                        xanchor: 'left',
+                        x: 0,
+                        font: { family: 'Inter, sans-serif', size: 12 }
+                    },
+                    xaxis: {
+                        title: 'x',
+                        range: [xMin, xMax],
+                        zeroline: true,
+                        zerolinecolor: '#475569',
+                        zerolinewidth: 2,
+                        gridcolor: '#e2e8f0'
+                    },
+                    yaxis: {
+                        title: 'y',
+                        range: yRange,
+                        zeroline: true,
+                        zerolinecolor: '#475569',
+                        zerolinewidth: 2,
+                        gridcolor: '#e2e8f0'
+                    }
+                };
+
+                const config = {
+                    responsive: true,
+                    displaylogo: false,
+                    scrollZoom: true,
+                    toImageButtonOptions: {
+                        format: 'png',
+                        filename: 'grafica_derivada',
+                        height: 600,
+                        width: 900,
+                        scale: 2
+                    }
+                };
+
+                const plotDiv = document.getElementById('grafica-plotly');
+                const fallbackCanvas = document.getElementById('grafica-fallback');
+
+                if (typeof Plotly !== 'undefined') {
+                    plotDiv.classList.remove('hidden');
+                    fallbackCanvas.classList.add('hidden');
+                    Plotly.react(plotDiv, trazos, layout, config);
+                } else {
+                    plotDiv.classList.add('hidden');
+                    fallbackCanvas.classList.remove('hidden');
+                    dibujarCanvasRespaldo(fallbackCanvas, trazos, xMin, xMax, yRange);
+                }
+
+            } catch (err) {
+                console.error(err);
+                mostrarError(
+                    'No se pudo interpretar la función',
+                    `Revisa la sintaxis de "${rawInput}". Asegúrate de usar operadores explícitos como 2*x y cerrar todos los paréntesis.`
+                );
+            }
+        }
+
+        function dibujarCanvasRespaldo(canvas, trazos, xMin, xMax, yRange) {
+            const rect = canvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = (rect.width || 600) * dpr;
+            canvas.height = (rect.height || 420) * dpr;
+
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width || 600;
+            const h = rect.height || 420;
+            const yMin = yRange[0];
+            const yMax = yRange[1];
+
+            const toPxX = (x) => ((x - xMin) / (xMax - xMin)) * w;
+            const toPxY = (y) => h - ((y - yMin) / (yMax - yMin)) * h;
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            const stepX = (xMax - xMin) / 10;
+            const stepY = (yMax - yMin) / 10;
+
+            for (let x = xMin; x <= xMax; x += stepX) {
+                const px = toPxX(x);
+                ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
+            }
+            for (let y = yMin; y <= yMax; y += stepY) {
+                const py = toPxY(y);
+                ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(w, py); ctx.stroke();
+            }
+
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 2;
+            if (yMin <= 0 && yMax >= 0) {
+                const y0 = toPxY(0);
+                ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(w, y0); ctx.stroke();
+            }
+            if (xMin <= 0 && xMax >= 0) {
+                const x0 = toPxX(0);
+                ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0, h); ctx.stroke();
+            }
+
+            trazos.forEach(trazo => {
+                ctx.strokeStyle = (trazo.line && trazo.line.color) || (trazo.marker && trazo.marker.color) || '#2563eb';
+                ctx.fillStyle = ctx.strokeStyle;
+                ctx.lineWidth = (trazo.line && trazo.line.width) || 2.5;
+                ctx.setLineDash(trazo.line && trazo.line.dash === 'dash' ? [6, 4] : trazo.line && trazo.line.dash === 'dot' ? [2, 4] : []);
+
+                if (trazo.mode === 'markers') {
+                    for (let i = 0; i < trazo.x.length; i++) {
+                        ctx.beginPath();
+                        ctx.arc(toPxX(trazo.x[i]), toPxY(trazo.y[i]), 5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    return;
+                }
+
+                ctx.beginPath();
+                let penDown = false;
+                for (let i = 0; i < trazo.x.length; i++) {
+                    const valY = trazo.y[i];
+                    if (valY === null || valY === undefined || !Number.isFinite(valY)) {
+                        penDown = false;
+                        continue;
+                    }
+                    const px = toPxX(trazo.x[i]);
+                    const py = toPxY(valY);
+                    if (!penDown) {
+                        ctx.moveTo(px, py);
+                        penDown = true;
+                    } else {
+                        ctx.lineTo(px, py);
+                    }
+                }
+                ctx.stroke();
+                ctx.setLineDash([]);
+            });
+        }
+
+        // =========================================================================
+        // EVENT LISTENERS E INICIALIZACIÓN
+        // =========================================================================
+        function inicializarAplicacion() {
+            procesarYGraficar();
+
+            dom.btnCalcular.addEventListener('click', procesarYGraficar);
+
+            dom.inputFuncion.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    procesarYGraficar();
+                }
+            });
+
+            dom.btnLimpiar.addEventListener('click', () => {
+                dom.inputFuncion.value = '';
+                dom.inputFuncion.focus();
+            });
+
+            document.querySelectorAll('.ejemplo-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    dom.inputFuncion.value = btn.getAttribute('data-fn');
+                    procesarYGraficar();
+                });
+            });
+
+            dom.inputPunto.addEventListener('input', procesarYGraficar);
+            dom.checkTangente.addEventListener('change', procesarYGraficar);
+            dom.checkSegundaDerivada.addEventListener('change', procesarYGraficar);
+            dom.inputXmin.addEventListener('change', procesarYGraficar);
+            dom.inputXmax.addEventListener('change', procesarYGraficar);
+
+            dom.btnLimpiarPunto.addEventListener('click', () => {
+                dom.inputPunto.value = '';
+                procesarYGraficar();
+            });
+
+            dom.btnResetRango.addEventListener('click', () => {
+                dom.inputXmin.value = -10;
+                dom.inputXmax.value = 10;
+                procesarYGraficar();
+            });
+
+            dom.btnAyuda.addEventListener('click', () => dom.modalAyuda.classList.remove('hidden'));
+            dom.btnCerrarModal.addEventListener('click', () => dom.modalAyuda.classList.add('hidden'));
+            dom.btnEntendido.addEventListener('click', () => dom.modalAyuda.classList.add('hidden'));
+            dom.modalAyuda.addEventListener('click', (e) => {
+                if (e.target === dom.modalAyuda) dom.modalAyuda.classList.add('hidden');
+            });
+
+            window.addEventListener('resize', () => {
+                const plotDiv = document.getElementById('grafica-plotly');
+                if (typeof Plotly !== 'undefined' && plotDiv && plotDiv.data) {
+                    Plotly.Plots.resize(plotDiv);
+                } else {
+                    procesarYGraficar();
+                }
+            });
+        }
+
+        window.addEventListener('load', inicializarAplicacion);
+    </script>
+</body>
+</html>
